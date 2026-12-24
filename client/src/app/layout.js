@@ -11,7 +11,7 @@ export default function RootLayout({ children }) {
           <Link href="/" className="brand">Signage Jobs</Link>
           <nav>
             <Link href="/">Jobs</Link>
-            <Link href="/jobs/new">New job</Link>
+            <Link href="/jobs/neworder">New job</Link>
             <Link href="/masters">Masters</Link>
           </nav>
         </header>

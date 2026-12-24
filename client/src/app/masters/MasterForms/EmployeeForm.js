@@ -1,4 +1,4 @@
-import useFormikHook from "@/app/core-components/custom_hook";
+import useFormikHook from "@/app/core-components/CustomHook";
 import * as Yup from "yup";
 import { InputField } from "@/app/core-components/CoreElements";
 
