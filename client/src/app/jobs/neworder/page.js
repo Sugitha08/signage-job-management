@@ -1,32 +1,16 @@
 "use client";
+import Main_Api from "@/app/Auth_Interceptor/MainApi";
 import { InputField } from "@/app/core-components/CoreElements";
 import useFormikHook from "@/app/core-components/CustomHook";
 import { getIn } from "formik";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Yup from "yup";
 
 const SERVICES = [["recce", "Recce"], ["printing", "Printing"], ["installation", "Installation"]];
 
-// Sample data: replace with your API response
-const EMPLOYEES = [
-    { id: "e1", name: "Arun" },
-    { id: "e2", name: "Priya" },
-];
-
-const CLIENTS = [
-    {
-        id: "1",
-        name: "Client A",
-    },
-    {
-        id: "2",
-        name: "Client B",
-    },
-];
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-// JOB-YYYY-MM-0001 (job) and JOB-YYYY-MM-0001-01 (outlet)
 const makeJobId = (sequence, date = new Date()) => {
     const month = String(date.getMonth() + 1).padStart(2, "0");
     return `JOB-${date.getFullYear()}-${month}-${String(sequence).padStart(4, "0")}`;
@@ -41,7 +25,7 @@ const newItem = () => ({
 });
 
 const newOutlet = () => ({
-    rowId: newId(), // React key only
+    rowId: newId(),
     shop_name: "",
     city: "",
     item: [newItem()],
@@ -83,9 +67,30 @@ const validation = Yup.object().shape({
 });
 
 export default function NewJob() {
-    // TODO: get the next job number from your backend
     const [jobSequence, setJobSequence] = useState(1);
     const jobId = makeJobId(jobSequence);
+
+    const [clients, setClients] = useState([]);
+    const [boards, setBoards] = useState([]);
+    const [employees, setEmployees] = useState([]);
+
+    useEffect(() => {
+        const loadOptions = async () => {
+            try {
+                const [clientRes, boardRes, employeeRes] = await Promise.all([
+                    Main_Api.get("clients/"),
+                    Main_Api.get("boards/"),
+                    Main_Api.get("employees/"),
+                ]);
+                setClients(clientRes.data);
+                setBoards(boardRes.data);
+                setEmployees(employeeRes.data.filter((e) => e.employee_type === "Field"));
+            } catch (error) {
+                console.error("Error loading dropdown data:", error);
+            }
+        };
+        loadOptions();
+    }, []);
 
     const formik = useFormikHook({
         initialValues,
@@ -97,40 +102,43 @@ export default function NewJob() {
 
     const { values, setFieldValue } = formik;
 
-    function handleSubmit({ values, resetForm }) {
+    async function handleSubmit({ values, resetForm }) {
         try {
             const payload = {
-                jobId,
-                ...values,
-                outlet_list: values.outlet_list.map(({ rowId, ...outlet }, outletIndex) => ({
-                    outlet_Id: makeOutletId(jobId, outletIndex),
-                    ...outlet,
-                    item: outlet.item.map(({ rowId, ...item }) => item),
+                client_id: Number(values.clientId),
+                ...values.services,
+                recce_employee_id: Number(values.recceEmployeeId) || null,
+                outlets: values.outlet_list.map((outlet) => ({
+                    shop_name: outlet.shop_name,
+                    city: outlet.city,
+                    items: outlet.item.map((item) => ({
+                        product_id: Number(item.product),
+                        quantity: Number(item.quantity),
+                    })),
                 })),
             };
-            console.log(payload);
-            resetForm(); // only reset when saving succeeds
+            const response = await Main_Api.post("job-orders/", payload);
+            alert(`Job order ${response.data.job_no} created`);
+            resetForm();
             setJobSequence((n) => n + 1);
         } catch (error) {
-            console.log(error);
+            console.error("Error creating job order:", error);
+            alert("Could not create the job order.");
         }
     }
 
-    // ---------- Client ----------
     function handleClientChange(e) {
         const clientId = e.target.value;
-        const client = CLIENTS.find((c) => c.id === clientId);
 
         formik.setValues({
             clientId,
-            outlet_list: client ? [newOutlet()] : [],
+            outlet_list: clientId ? [newOutlet()] : [],
             services: { ...initialValues.services },
             recceEmployeeId: "",
         });
         formik.setTouched({}, false);
     }
 
-    // ---------- Outlets ----------
     function addOutlet() {
         setFieldValue("outlet_list", [...values.outlet_list, newOutlet()]);
     }
@@ -140,7 +148,6 @@ export default function NewJob() {
         formik.setFieldTouched("outlet_list", false, false);
     }
 
-    // ---------- Items ----------
     function addItem(outletIndex) {
         const path = `outlet_list.${outletIndex}.item`;
         setFieldValue(path, [...values.outlet_list[outletIndex].item, newItem()]);
@@ -152,7 +159,6 @@ export default function NewJob() {
         formik.setFieldTouched(path, false, false);
     }
 
-    // ---------- Field helpers ----------
     const errorFor = (name) => getIn(formik.touched, name) && getIn(formik.errors, name);
 
     const fieldProps = (name) => ({
@@ -170,11 +176,11 @@ export default function NewJob() {
                 <InputField label="Client" error={errorFor("clientId")}>
                     <select {...fieldProps("clientId")} onChange={handleClientChange}>
                         <option value="">
-                            {CLIENTS.length ? "Select a client" : "No Clients Available"}
+                            {clients.length ? "Select a client" : "No Clients Available"}
                         </option>
-                        {CLIENTS.map((client) => (
+                        {clients.map((client) => (
                             <option key={client.id} value={client.id}>
-                                {client.name}
+                                {client.company_name}
                             </option>
                         ))}
                     </select>
@@ -211,8 +217,15 @@ export default function NewJob() {
                                         const itemBase = `${base}.item.${itemIndex}`;
                                         return (
                                             <div key={item.rowId} className="row">
-                                                <InputField label="Product" error={errorFor(`${itemBase}.product`)}>
-                                                    <input {...fieldProps(`${itemBase}.product`)} />
+                                                <InputField label="Board Type" error={errorFor(`${itemBase}.product`)}>
+                                                    <select {...fieldProps(`${itemBase}.product`)}>
+                                                        <option value="">Select a board type</option>
+                                                        {boards.map((board) => (
+                                                            <option key={board.id} value={board.id}>
+                                                                {board.board_type}
+                                                            </option>
+                                                        ))}
+                                                    </select>
                                                 </InputField>
                                                 <InputField label="Quantity" error={errorFor(`${itemBase}.quantity`)}>
                                                     <input type="number" min="1" {...fieldProps(`${itemBase}.quantity`)} />
@@ -267,9 +280,9 @@ export default function NewJob() {
                             <InputField label="Field employee for recce" error={errorFor("recceEmployeeId")}>
                                 <select {...fieldProps("recceEmployeeId")}>
                                     <option value="">Select an employee</option>
-                                    {EMPLOYEES.map((employee) => (
+                                    {employees.map((employee) => (
                                         <option key={employee.id} value={employee.id}>
-                                            {employee.name}
+                                            {employee.emp_name}
                                         </option>
                                     ))}
                                 </select>

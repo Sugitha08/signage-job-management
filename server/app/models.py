@@ -13,10 +13,11 @@ from datetime import datetime
 
 from app.database import Base
 
+
 class Client(Base):
     __tablename__ = "clients"
 
-    client_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
     company_name = Column(String(150), nullable=False)
     contact_person = Column(String(100))
     mobile_num = Column(String(15))
@@ -30,7 +31,7 @@ class Client(Base):
 class Board(Base):
     __tablename__ = "boards"
 
-    board_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
     board_type = Column(String(100), nullable=False)
 
     product_items = relationship(
@@ -42,7 +43,7 @@ class Board(Base):
 class Employee(Base):
     __tablename__ = "employees"
 
-    emp_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
     emp_name = Column(String(100), nullable=False)
     mobile = Column(String(15))
     employee_type = Column(String(50))
@@ -52,24 +53,27 @@ class Employee(Base):
 class JobOrder(Base):
     __tablename__ = "job_orders"
 
-    job_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
 
     client_id = Column(
         Integer,
-        ForeignKey("clients.client_id"),
+        ForeignKey("clients.id"),
         nullable=False
     )
 
     year = Column(Integer)
-
     production_details = Column(Text)
 
     recce = Column(Boolean, default=False, nullable=False)
     printing = Column(Boolean, default=False, nullable=False)
     installation = Column(Boolean, default=False, nullable=False)
+    recce_employee_id = Column(
+            Integer,
+            ForeignKey("employees.id"),
+            nullable=True
+        )
 
     status = Column(String(50), default="Pending")
-
     created_at = Column(DateTime, default=datetime.utcnow)
 
     client = relationship(
@@ -87,14 +91,14 @@ class JobOrder(Base):
 class Outlet(Base):
     __tablename__ = "outlets"
 
-    outlet_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
 
     shop_name = Column(String(150), nullable=False)
     city = Column(String(100))
 
     job_id = Column(
         Integer,
-        ForeignKey("job_orders.job_id"),
+        ForeignKey("job_orders.id"),
         nullable=False
     )
 
@@ -113,17 +117,17 @@ class Outlet(Base):
 class ProductItem(Base):
     __tablename__ = "product_items"
 
-    product_item_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
 
     product_id = Column(
         Integer,
-        ForeignKey("boards.board_id"),
+        ForeignKey("boards.id"),
         nullable=False
     )
 
     outlet_id = Column(
         Integer,
-        ForeignKey("outlets.outlet_id"),
+        ForeignKey("outlets.id"),
         nullable=False
     )
 

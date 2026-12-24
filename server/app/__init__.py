@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import router
+from app.routes import client_router , board_router , employee_router, job_order_router
 
 
 def create_app() -> FastAPI:
@@ -23,7 +23,10 @@ def create_app() -> FastAPI:
     )
 
     # Register API routers
-    app.include_router(router, prefix="/api", tags=["routers"])
+    app.include_router(client_router)
+    app.include_router(board_router)
+    app.include_router(employee_router)
+    app.include_router(job_order_router)
 
     return app
 

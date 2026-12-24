@@ -1,17 +1,32 @@
 import useFormikHook from "@/app/core-components/CustomHook";
 import * as Yup from "yup";
 import { InputField } from "@/app/core-components/CoreElements";
+import Main_Api from "@/app/Auth_Interceptor/MainApi";
+import { useEffect, useState } from "react";
 
 function ClientForm() {
+    const [clientList, setclientList] = useState([])
+    const [editingId, setEditingId] = useState(null)
+
+    const get_clients = async () => {
+        const client_list_data = await Main_Api.get('clients')
+        setclientList(client_list_data?.data)
+
+    }
+
+    useEffect(() => {
+        get_clients()
+    }, [])
+
     const initialValues = {
-        companyName: "",
-        contactPerson: "",
-        mobileNum: ""
+        company_name: "",
+        contact_person: "",
+        mobile_num: ""
     }
     const validation = Yup.object().shape({
-        companyName: Yup.string().required("*This field is required"),
-        contactPerson: Yup.string().required("*This field is required"),
-        mobileNum: Yup.string()
+        company_name: Yup.string().required("*This field is required"),
+        contact_person: Yup.string().required("*This field is required"),
+        mobile_num: Yup.string()
             .required("*Mobile number is required")
             .matches(/^\d{10}$/, "*Enter a valid 10-digit mobile number")
 
@@ -21,37 +36,81 @@ function ClientForm() {
         initialValues: initialValues,
         validationSchema: validation,
         onSubmit: (values, { resetForm }) => {
-            handleSubmit({ values, resetForm });
+            return handleSubmit({ values, resetForm });
         },
     });
 
-    function handleSubmit({ values, resetForm }) {
+    const handleSubmit = async ({ values, resetForm }) => {
         try {
-            console.log(values);
-        } catch (error) {
-            console.log(error);
-
-        } finally {
+            if (editingId !== null) {
+                const response = await Main_Api.put(`clients/${editingId}`, values)
+                setclientList((prev) =>
+                    prev.map((item) =>
+                        item.id === editingId
+                            ? { ...item, ...values, ...response.data }
+                            : item
+                    )
+                )
+                setEditingId(null)
+            } else {
+                const response = await Main_Api.post("clients", values)
+                setclientList((prev) => [...prev, response.data])
+            }
+            // Clear only on success, so a failed save keeps what was typed
             resetForm()
+        } catch (error) {
+            console.error("Error saving client:", error);
         }
     }
-    const data =[]
 
+    const handleEditClient = (client) => {
+        setEditingId(client.id)
+        formik.setTouched({}, false)
+        formik.setValues({
+            company_name: client.company_name ?? "",
+            contact_person: client.contact_person ?? "",
+            mobile_num: String(client.mobile_num ?? "")
+        })
+    }
+
+    const handleCancelEdit = () => {
+        setEditingId(null)
+        formik.resetForm()
+    }
+
+    const handleRemoveClient = async (clientId) => {
+        const client = clientList.find((item) => item.id === clientId)
+        if (!window.confirm(`Delete "${client?.company_name}"?`)) return
+
+        try {
+            const response = await Main_Api.delete(`/clients/${clientId}`);
+
+            if (response.status === 200) {
+                setclientList((prev) =>
+                    prev.filter((item) => item.id !== clientId)
+                );
+                if (clientId === editingId) handleCancelEdit()
+            }
+
+        } catch (error) {
+            console.error("Error deleting client:", error);
+        }
+    };
     return (
         <>
             <form className="card row" onSubmit={formik.handleSubmit}>
                 <InputField label="Company Name" error={
-                    formik.touched.companyName &&
-                    formik.errors.companyName
+                    formik.touched.company_name &&
+                    formik.errors.company_name
                 }>
                     <input
-                        name="companyName"
-                        value={formik.values.companyName}
+                        name="company_name"
+                        value={formik.values.company_name}
                         onChange={formik.handleChange}
                         onBlur={formik.handleBlur}
                         className={
-                            formik.touched.companyName &&
-                                formik.errors.companyName
+                            formik.touched.company_name &&
+                                formik.errors.company_name
                                 ? "input-error"
                                 : ""
                         }
@@ -59,17 +118,17 @@ function ClientForm() {
                     />
                 </InputField>
                 <InputField label="Contact Person" error={
-                    formik.touched.contactPerson &&
-                    formik.errors.contactPerson
+                    formik.touched.contact_person &&
+                    formik.errors.contact_person
                 }>
                     <input
-                        name="contactPerson"
-                        value={formik.values.contactPerson}
+                        name="contact_person"
+                        value={formik.values.contact_person}
                         onChange={formik.handleChange}
                         onBlur={formik.handleBlur}
                         className={
-                            formik.touched.contactPerson &&
-                                formik.errors.contactPerson
+                            formik.touched.contact_person &&
+                                formik.errors.contact_person
                                 ? "input-error"
                                 : ""
                         }
@@ -77,44 +136,50 @@ function ClientForm() {
                     />
                 </InputField>
                 <InputField label="Mobile Number" error={
-                    formik.touched.mobileNum &&
-                    formik.errors.mobileNum
+                    formik.touched.mobile_num &&
+                    formik.errors.mobile_num
                 }>
                     <input
-                        name="mobileNum"
+                        name="mobile_num"
                         maxLength={10}
-                        value={formik.values.mobileNum}
+                        value={formik.values.mobile_num}
                         onChange={formik.handleChange}
                         onBlur={formik.handleBlur}
                         className={
-                            formik.touched.mobileNum &&
-                                formik.errors.mobileNum
+                            formik.touched.mobile_num &&
+                                formik.errors.mobile_num
                                 ? "input-error"
                                 : ""
                         }
                     />
                 </InputField>
-                <button type="submit">Add</button>
+                <button type="submit" disabled={formik.isSubmitting}>
+                    {editingId !== null ? "Update" : "Add"}
+                </button>
+                {editingId !== null && (
+                    <button type="button" className="secondary" onClick={handleCancelEdit}>
+                        Cancel
+                    </button>
+                )}
             </form>
             <div className="card scroll">
                 <table>
                     <thead><tr><th>Company Name</th><th>Contact Person</th><th>Mobile Number</th><th /></tr></thead>
                     <tbody>
-                        {data?.map((row) => (
-                            <tr key={row.id}>
-                                {fields.map((f) => <td key={f.key}>{row[f.key]}</td>)}
+                        {clientList?.map((client) => (
+                            <tr key={client.id}>
+                                <td>{client?.company_name}</td>
+                                <td>{client?.contact_person}</td>
+                                <td>{client?.mobile_num}</td>
                                 <td className="num">
-                                    <button className="secondary" disabled={busy} onClick={() => {
-                                        setEditing(row.id);
-                                        setForm(Object.fromEntries(fields.map((f) => [f.key, row[f.key]])));
-                                    }}>Edit</button>{" "}
-                                    <button className="secondary" disabled={busy} onClick={() => remove(row)}>Delete</button>
+                                    <button type="button" className="secondary" onClick={() => handleEditClient(client)}>Edit</button>{" "}
+                                    <button type="button" className="secondary" onClick={() => handleRemoveClient(client.id)}>Delete</button>
                                 </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
-                {data?.length === 0 && <p className="muted">Nothing added yet.</p>}
+                {clientList?.length === 0 && <p className="muted">Nothing added yet.</p>}
             </div>
 
         </>
