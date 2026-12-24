@@ -1,8 +1,17 @@
 
 import uvicorn
 from app import create_app
+from app.database import engine, Base
+from app import models
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
 
 app = create_app()
+
 
 if __name__ == "__main__":
     uvicorn.run(
