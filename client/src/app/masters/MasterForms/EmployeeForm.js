@@ -9,7 +9,7 @@ const empType_Opt = ["Office", "Field"]
 
 const passwordsyntax = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{5,}$/;
 const PASSWORD_MESSAGE =
-    "*Password needs at least 5 characters, with one uppercase letter, one lowercase letter and one number"
+    "*5+ chars, A-Z, a-z, 0-9."
 
 const initialValues = { emp_name: "", mobile: "", employee_type: "", username: "", password: "" }
 
@@ -123,6 +123,19 @@ function EmployeeForm() {
         onBlur: formik.handleBlur,
         className: errorFor(name) ? "input-error" : "",
     })
+    const [showPassword, setShowPassword] = useState(false);
+    const [passwordTouched, setPasswordTouched] = useState(false);
+    const [showPasswordError, setShowPasswordError] = useState(false);
+    useEffect(() => {
+        setShowPasswordError(false);
+
+        const timer = setTimeout(() => {
+            setPasswordTouched(true);
+            setShowPasswordError(true);
+        }, 500);
+
+        return () => clearTimeout(timer);
+    }, [formik.values.password]);
 
     return (
         <>
@@ -144,14 +157,23 @@ function EmployeeForm() {
                 </InputField>
                 <InputField
                     label={editingId !== null ? "New Password (optional)" : "Password"}
-                    error={passwordMessage}
+                    error={showPasswordError ? passwordMessage : ""}
                 >
-                    <input
-                        type="password"
-                        autoComplete="new-password"
-                        {...fieldProps("password")}
-                        className={passwordMessage ? "input-error" : ""}
-                    />
+                    <div className="password-wrapper">
+                        <input
+                            type={showPassword ? "text" : "password"}
+                            autoComplete="new-password"
+                            {...fieldProps("password")}
+                            className={showPasswordError && passwordMessage ? "input-error" : ""}
+                        />
+
+                        <span
+                            className="password-toggle"
+                            onClick={() => setShowPassword(prev => !prev)}
+                        >
+                            {showPassword ? "hide" : "show"}
+                        </span>
+                    </div>
                 </InputField>
 
                 <button type="submit" disabled={formik.isSubmitting}>
@@ -176,6 +198,7 @@ function EmployeeForm() {
                     </thead>
                     <tbody>
                         {employeeList.map((employee) => (
+                            employee.employee_type != "Admin" &&
                             <tr key={employee.id}>
                                 <td>{employee.emp_name}</td>
                                 <td>{employee.mobile}</td>

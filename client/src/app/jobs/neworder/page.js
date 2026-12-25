@@ -5,16 +5,14 @@ import useFormikHook from "@/app/core-components/CustomHook";
 import { getIn } from "formik";
 import { useEffect, useState } from "react";
 import * as Yup from "yup";
+import { useRouter } from "next/navigation";
 
 const SERVICES = [["recce", "Recce"], ["printing", "Printing"], ["installation", "Installation"]];
 
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const makeJobId = (sequence, date = new Date()) => {
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    return `JOB-${date.getFullYear()}-${month}-${String(sequence).padStart(4, "0")}`;
-};
+
 
 const makeOutletId = (jobId, outletIndex) => `${jobId}-${String(outletIndex + 1).padStart(2, "0")}`;
 
@@ -72,6 +70,7 @@ const validation = Yup.object().shape({
 
 export default function NewJob() {
     const [jobId, setJobId] = useState("");
+    const router = useRouter();
 
     const loadJobNumber = async () => {
         try {
@@ -140,6 +139,7 @@ export default function NewJob() {
             alert(`Job order ${response.data.job_no} created`);
             resetForm();
             loadJobNumber();
+            router.push("/");
         } catch (error) {
             console.error("Error creating job order:", error);
             alert("Could not create the job order.");

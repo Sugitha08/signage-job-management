@@ -33,7 +33,7 @@ function OutletCard({ outlet, busy, onApprove, isAdmin }) {
     const { stage, services } = outlet;
     const next = services.find((s) => ORDER.indexOf(s) > ORDER.indexOf(stage)) ?? "Completed";
     const waitingForRecce = stage === "Recce" && !outlet.recce_submitted;
-
+    const fileUrl = (path) => `${(Main_Api.defaults.baseURL || "").replace(/\/$/, "")}${path}`;
     return (
         <div className="card">
             <div className="row between">
@@ -79,8 +79,8 @@ function OutletCard({ outlet, busy, onApprove, isAdmin }) {
                                 <td className="num">{rupees(i.amount)}</td>
                                 <td>
                                     {i.photo_url ? (
-                                        <a href={i.photo_url} target="_blank" rel="noreferrer">
-                                            <img className="thumb" src={i.photo_url} alt={`Recce photo of ${i.product}`} />
+                                        <a href={fileUrl(i.photo_url)} target="_blank" rel="noreferrer">
+                                            <img className="thumb" src={fileUrl(i.photo_url)} alt={`Recce photo of ${i.product}`} />
                                         </a>
                                     ) : "—"}
                                 </td>
@@ -158,7 +158,16 @@ export default function JobDetail() {
     return (
         <>
             <div className="row between">
-                <h1>{job.job_no}</h1>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, paddingBottom: 15 }}>
+                    <Link href="/" className="back-btn" aria-label="Back to jobs" title="Back to jobs">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M19 12H5" />
+                            <path d="M12 19l-7-7 7-7" />
+                        </svg>
+                    </Link>
+                    <h1 style={{ margin: 0 }}>{job.job_no}</h1>
+                </div>
                 <Badge status={job.status} />
             </div>
             {error && <p role="alert" style={{ color: "red" }}>{error}</p>}

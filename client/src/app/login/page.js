@@ -22,7 +22,7 @@ export default function Login() {
         setError("");
         try {
             const { data } = await Main_Api.post("auth/login", form);
-            localStorage.setItem("token", data.token);
+            localStorage.setItem("name", data.name);
             localStorage.setItem("role", data.role);
             router.replace("/");
         } catch (err) {

@@ -1,31 +1,50 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Main_Api from "./Auth_Interceptor/MainApi";
 
-function LogoutIcon() {
+
+function UserMenu({ name, role, onLogout }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    // close on outside click or Escape
+    useEffect(() => {
+        const onClick = (e) => !ref.current?.contains(e.target) && setOpen(false);
+        const onKey = (e) => e.key === "Escape" && setOpen(false);
+        document.addEventListener("mousedown", onClick);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onClick);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, []);
+
     return (
-        <div style={{
-            backgroundColor: "#f3f4f6",
-            padding: "6px",
-            borderRadius: "8px",
-            display: "inline-flex"
-        }}>
-            <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#374151"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            >
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <path d="M16 17l5-5-5-5" />
-                <path d="M21 12H9" />
-            </svg>
+        <div className="um" ref={ref}>
+            <button type="button" className="um-avatar" onClick={() => setOpen(!open)}
+                aria-label="Account menu" aria-expanded={open} title={name}>
+                {(name || "?").charAt(0).toUpperCase()}
+            </button>
+
+            {open && (
+                <div className="um-dropdown">
+                    <div className="um-info">
+                        <strong>{name}</strong>
+                        <small>{role === "admin" ? "Admin" : "Employee"}</small>
+                    </div>
+                    <button type="button" className="um-logout" onClick={onLogout}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="M16 17l5-5-5-5" />
+                            <path d="M21 12H9" />
+                        </svg>
+                        Logout
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
@@ -58,7 +77,6 @@ export default function AppShell({ children }) {
             <header>
                 <Link href="/" className="brand">Signage Jobs</Link>
                 <nav>
-
                     {user.role === "admin" && (
                         <>
                             <Link href="/">Jobs</Link>
@@ -68,20 +86,7 @@ export default function AppShell({ children }) {
                     )}
                 </nav>
 
-                <div className="user-menu">
-                    {user.name && (
-                        <>
-                            <span className="avatar" aria-hidden="true">
-                                {user.name.charAt(0).toUpperCase()}
-                            </span>
-                            <span>{user.name}</span>
-                        </>
-                    )}
-                    <div role="button" onClick={logout}
-                        title="Logout" aria-label="Logout">
-                        <LogoutIcon />
-                    </div>
-                </div>
+                <UserMenu name={user.name} role={user.role} onLogout={logout} />
             </header>
             <main>{children}</main>
         </>
