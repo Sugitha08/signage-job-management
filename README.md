@@ -12,19 +12,28 @@ Keep two terminals open: one for the backend and one for the frontend.
     python -m venv .venv
     source .venv/bin/activate          # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
-    python create_sample.py            # Creates Default Admin Login 
     uvicorn main:app --reload --port 8000
-
+    
 - API: http://localhost:8000
 - API docs: http://localhost:8000/docs
 
 ### Terminal 2: Frontend
 
-    cd frontend
+    cd client
     npm install
     npm run dev
 
 - UI: http://localhost:3000         # Use `localhost`, not `127.0.0.1`, or the login cookie will not be sent.
+
+### Terminal 3: Create the default admin login
+
+Open a **new terminal** in the project root and run:
+
+```bash
+cd server
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python create_sample.py            # Creates the default admin login
+```
 
 ## Default admin login
  
