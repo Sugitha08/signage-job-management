@@ -73,6 +73,8 @@ function EmployeeForm() {
             resetForm()
         } catch (error) {
             setApiError(errorText(error, "Could not save the employee."))
+        } finally{
+            formik.setSubmitting(false)
         }
     }
 
@@ -136,27 +138,30 @@ function EmployeeForm() {
 
         return () => clearTimeout(timer);
     }, [formik.values.password]);
+    useEffect(() => {
+        if (apiError) alert(apiError)
+    }, [apiError])
 
     return (
         <>
-            <form className="card row" onSubmit={formik.handleSubmit} noValidate>
-                <InputField label="Employee Name" error={errorFor("emp_name")}>
+            <form className="card row"  style={{ alignItems: "flex-start" }} onSubmit={formik.handleSubmit} noValidate>
+                <InputField label="Employee Name *" error={errorFor("emp_name")}>
                     <input maxLength={100} {...fieldProps("emp_name")} />
                 </InputField>
-                <InputField label="Mobile Number" error={errorFor("mobile")}>
+                <InputField label="Mobile Number *" error={errorFor("mobile")}>
                     <input maxLength={10} {...fieldProps("mobile")} />
                 </InputField>
-                <InputField label="Employment Type" error={errorFor("employee_type")}>
+                <InputField label="Employment Type *" error={errorFor("employee_type")}>
                     <select {...fieldProps("employee_type")}>
                         <option value="">Select type</option>
                         {empType_Opt.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                 </InputField>
-                <InputField label="Username" error={errorFor("username")}>
+                <InputField label="Username *" error={errorFor("username")}>
                     <input autoComplete="off" maxLength={50} {...fieldProps("username")} />
                 </InputField>
                 <InputField
-                    label={editingId !== null ? "New Password (optional)" : "Password"}
+                    label={editingId !== null ? "New Password (optional)" : "Password *"}
                     error={showPasswordError ? passwordMessage : ""}
                 >
                     <div className="password-wrapper">
@@ -176,14 +181,13 @@ function EmployeeForm() {
                     </div>
                 </InputField>
 
-                <button type="submit" disabled={formik.isSubmitting}>
+                <button type="submit" disabled={formik.isSubmitting} style={{ marginTop: 21 }}>
                     {editingId !== null ? "Update" : "Add"}
                 </button>
                 {editingId !== null && (
-                    <button type="button" className="secondary" onClick={handleCancel}>Cancel</button>
+                    <button type="button" className="secondary" onClick={handleCancel} style={{ marginTop: 21 }}>Cancel</button>
                 )}
             </form>
-            {apiError && <p role="alert" style={{ color: "red" }}>{apiError}</p>}
 
             <div className="card scroll">
                 <table>

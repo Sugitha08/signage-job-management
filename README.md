@@ -12,8 +12,8 @@ Keep two terminals open: one for the backend and one for the frontend.
     python -m venv .venv
     source .venv/bin/activate          # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
-    python seed.py                     # optional sample masters
-    uvicorn app.main:app --reload --port 8000
+    python create_sample.py            # Creates Default Admin Login 
+    uvicorn main:app --reload --port 8000
 
 - API: http://localhost:8000
 - API docs: http://localhost:8000/docs
@@ -32,7 +32,7 @@ Created by `create_sample.py`:
  
 | Username | Password |
 |---|---|
-| `<admin-username>` | `<admin-password>` |
+| `admin` | `Admin@123` |
  
 Change this password before real use.
 
@@ -41,6 +41,12 @@ Change this password before real use.
 The app opens on the **Login** page. There are two types of user: **Admin** and **Employee**.
 
 ### 1. Admin
+
+Sample Login Cerential for Admin
+
+    **Username:** admin
+
+    **Password:** Admin@123
  
 **Step 1: Set up the masters** (**Masters** tab)
  

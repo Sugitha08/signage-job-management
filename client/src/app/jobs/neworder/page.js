@@ -88,6 +88,7 @@ export default function NewJob() {
     const [clients, setClients] = useState([]);
     const [boards, setBoards] = useState([]);
     const [employees, setEmployees] = useState([]);
+    const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
         const loadOptions = async () => {
@@ -100,12 +101,21 @@ export default function NewJob() {
                 setClients(clientRes.data);
                 setBoards(boardRes.data);
                 setEmployees(employeeRes.data.filter((e) => e.employee_type === "Field"));
+                setLoaded(true);
             } catch (error) {
                 console.error("Error loading dropdown data:", error);
             }
         };
         loadOptions();
     }, []);
+
+    const missing = loaded
+        ? [
+            clients.length === 0 && "Client",
+            boards.length === 0 && "Product (board type)",
+            employees.length === 0 && "Employee with type Field",
+        ].filter(Boolean)
+        : [];
 
     const formik = useFormikHook({
         initialValues,
@@ -191,7 +201,24 @@ export default function NewJob() {
     return (
         <>
             <h1>New job order: {jobId || "…"}</h1>
-            <form className="card" onSubmit={formik.handleSubmit} noValidate>
+            {missing.length > 0 && (
+                <div
+                    role="alert"
+                    className="card"
+                    style={{ background: "#fff4e5", border: "1px solid #f0a020", color: "#7a4a00", marginBottom: 12 }}
+                >
+                    <strong>
+                        To create a job order, you need at least one client, one product and one Field employee.
+                    </strong>
+                    <p style={{ marginBottom: 4 }}>Please add the following:</p>
+                    <ul style={{ margin: 0 }}>
+                        {missing.map((name) => (
+                            <li key={name}>{name}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            <form className="card"  onSubmit={formik.handleSubmit} noValidate>
                 <InputField label="Client" error={errorFor("clientId")}>
                     <select {...fieldProps("clientId")} onChange={handleClientChange}>
                         <option value="">
@@ -223,7 +250,7 @@ export default function NewJob() {
                                         </button>
                                     </div>
 
-                                    <div className="row">
+                                    <div className="row" style={{ alignItems: "flex-start" }}>
                                         <InputField label="Shop Name" error={errorFor(`${base}.shop_name`)}>
                                             <input {...fieldProps(`${base}.shop_name`)} />
                                         </InputField>
@@ -235,7 +262,7 @@ export default function NewJob() {
                                     {outlet.item.map((item, itemIndex) => {
                                         const itemBase = `${base}.item.${itemIndex}`;
                                         return (
-                                            <div key={item.rowId} className="row">
+                                            <div key={item.rowId} className="row" style={{ alignItems: "flex-start", marginTop:10 }} >
                                                 <InputField label="Board Type" error={errorFor(`${itemBase}.product`)}>
                                                     <select {...fieldProps(`${itemBase}.product`)}>
                                                         <option value="">Select a board type</option>
@@ -254,6 +281,7 @@ export default function NewJob() {
                                                     className="secondary"
                                                     onClick={() => removeItem(outletIndex, itemIndex)}
                                                     disabled={outlet.item.length === 1}
+                                                    style={{marginTop:21}}
                                                 >
                                                     Remove
                                                 </button>

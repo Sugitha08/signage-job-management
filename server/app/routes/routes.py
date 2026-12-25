@@ -22,6 +22,29 @@ import re
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload, selectinload
 from app.routes.auth import CurrentUser, jwt_required, check_job_access
+from sqlalchemy.exc import IntegrityError
+
+from sqlalchemy import func
+
+
+def check_duplicate(db: Session, model, values: dict, unique_fields: dict, item_id=None):
+    for field, label in unique_fields.items():
+        value = values.get(field)
+        if not value:
+            continue
+
+        query = db.query(model).filter(
+            func.lower(func.trim(getattr(model, field))) == value.lower()
+        )
+        if item_id is not None:  # ignore the record being edited
+            query = query.filter(model.id != item_id)
+
+        if query.first():
+            raise HTTPException(409, f"{label} already exists")
+
+
+def clean(values: dict):
+    return {k: v.strip() if isinstance(v, str) else v for k, v in values.items()}
 
 
 def create_crud_router(
@@ -30,9 +53,11 @@ def create_crud_router(
     schema_update: Type,
     schema_response: Type,
     prefix: str,
-    tag: str
+    tag: str,
+    unique_fields: dict | None = None,
 ):
     router = APIRouter(prefix=prefix, tags=[tag])
+    unique_fields = unique_fields or {}
 
     # GET ALL
     @router.get("/")
@@ -57,52 +82,66 @@ def create_crud_router(
     @router.post("/")
     @jwt_required("admin")
     def create(data: schema_create, db: Session = Depends(get_db)):
-        item = model(**data.model_dump())
+        values = clean(data.model_dump())
+        check_duplicate(db, model, values, unique_fields)
 
+        item = model(**values)
         db.add(item)
         db.commit()
         db.refresh(item)
-
         return item
 
     # UPDATE
     @router.put("/{item_id}")
     @jwt_required("admin")
-    def update(
-        item_id: int,
-        data: schema_update,
-        db: Session = Depends(get_db)
-    ):
-        item = db.query(model).filter(
-            model.id == item_id
-        ).first()
-
+    def update(item_id: int, data: schema_update, db: Session = Depends(get_db)):
+        item = db.get(model, item_id)
         if not item:
             raise HTTPException(404, "Record not found")
 
-        for key, value in data.model_dump(exclude_unset=True).items():
+        values = clean(data.model_dump(exclude_unset=True))
+        check_duplicate(db, model, values, unique_fields, item_id)
+
+        for key, value in values.items():
             setattr(item, key, value)
 
         db.commit()
         db.refresh(item)
-
         return item
-
     # DELETE
     @router.delete("/{item_id}")
     @jwt_required("admin")
     def delete(item_id: int, db: Session = Depends(get_db)):
+
         item = db.query(model).filter(
             model.id == item_id
         ).first()
 
         if not item:
-            raise HTTPException(404, "Record not found")
+            raise HTTPException(
+                status_code=404,
+                detail="Record not found."
+            )
 
-        db.delete(item)
-        db.commit()
+        try:
+            db.delete(item)
+            db.commit()
 
-        return {"message": "Record deleted successfully"}
+            return {
+                "success": True,
+                "message": f"{tag[:-1] if tag.endswith('s') else tag} deleted successfully."
+            }
+
+        except IntegrityError:
+            db.rollback()
+
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "success": False,
+                    "message": f"Cannot delete this {tag.lower()[:-1] if tag.lower().endswith('s') else tag.lower()} because it is associated with existing records."
+                }
+            )
 
     return router
 
@@ -113,7 +152,8 @@ client_router  = create_crud_router(
     schema_update=ClientUpdate,
     schema_response=ClientResponse,
     prefix="/clients",
-    tag="Clients"
+    tag="Clients",
+    unique_fields={"company_name": "Client", "mobile_num": "Mobile number"},
 )
 
 board_router  = create_crud_router(
@@ -123,6 +163,7 @@ board_router  = create_crud_router(
     schema_response=BoardResponse,
     prefix="/boards",
     tag="Boards",
+    unique_fields={"board_type": "Board type"},
 )
 
 
@@ -185,6 +226,10 @@ def create_job_order(data: JobOrderCreate, db: Session = Depends(get_db)):
     }   
 
 
+def format_job_no(job_id, created_at):
+    return f"JOB-{created_at.year}-{created_at.month:02d}-{job_id:04d}"
+
+
 @job_order_router.get("/")
 @jwt_required()
 def get_job_orders(
@@ -201,15 +246,21 @@ def get_job_orders(
     if user.role != "admin":
         query = query.filter(JobOrder.recce_employee_id == user.employee_id)
 
-    # 2. Search and status filters
+    # 2. Search: client name, or any part of the job number
     search = search.strip()
     if search:
-        conditions = [Client.company_name.ilike(f"%{search}%")]
-        # Matches "JOB-2026-12-0007", "0007" or "7"
-        match = re.fullmatch(r"(?:JOB-\d{4}-\d{2}-)?(\d{1,9})", search, re.IGNORECASE)
-        if match:
-            conditions.append(JobOrder.id == int(match.group(1)))
-        query = query.filter(or_(*conditions))
+        term = search.upper()
+        matching_ids = [
+            job_id
+            for job_id, created_at in db.query(JobOrder.id, JobOrder.created_at)
+            if term in format_job_no(job_id, created_at)
+        ]
+        query = query.filter(
+            or_(
+                Client.company_name.ilike(f"%{search}%"),
+                JobOrder.id.in_(matching_ids),
+            )
+        )
 
     if status:
         query = query.filter(JobOrder.status == status)
@@ -243,14 +294,14 @@ def get_job_orders(
 
         items.append({
             "id": job.id,
-            "job_no": f"JOB-{job.created_at.year}-{job.created_at.month:02d}-{job.id:04d}",
+            "job_no": format_job_no(job.id, job.created_at),
             "client": job.client.company_name,
             "created_at": job.created_at.isoformat() + "Z",
             "status": job.status,
             "outlets_done": sum(current_stage(o) == "Completed" for o in job.outlets),
             "outlet_count": len(job.outlets),
-            "total_sqft": total_sqft,
-            "total_amount": total_amount,
+            "total_sqft": round(total_sqft, 2),
+            "total_amount": round(total_amount, 2),
         })
 
     return {
@@ -259,7 +310,6 @@ def get_job_orders(
         "page": page,
         "pages": pages,
     }
-
 # ------------------ JOBORDER UPDATE -------------------------
 
 from pydantic import BaseModel
@@ -306,7 +356,10 @@ def build_job(job_id: int, db: Session):
     for number, outlet in enumerate(sorted(job.outlets, key=lambda o: o.id), 1):
         items = []
         for p in outlet.product_items:
-            area = (p.width or 0) * (p.height or 0) * p.quantity
+            area = round(
+                    ((p.width or 0) * (p.height or 0) * (p.quantity or 0)) / 144,
+                    2
+                )
             board = boards.get(p.product_id)
             items.append({
                 "id": p.id,

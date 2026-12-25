@@ -59,6 +59,32 @@ header nav {
   
 }
 
+header nav a.tab {
+  padding: 8px 4px;
+  margin: 0 8px;
+  color: #aab4c4;
+  background: transparent;
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 3px solid transparent;   /* reserves space, so nothing shifts */
+  border-radius: 0;
+  opacity: 1;
+}
+
+header nav a.tab:hover {
+  color: #fff;
+}
+
+header nav a.tab.active,
+header nav a.tab.active:hover,
+header nav a.tab.active:focus,
+header nav a.tab.active:visited {
+  color: #fff;
+  border-bottom-color: #2563eb;
+  border-radius: 10px;
+
+}
+
 .brand {
   font-weight: 700;
 }
@@ -478,4 +504,16 @@ th {
     font-size: 10px;
     display: flex;
     align-items: center;
+}
+/* Chrome, Edge, Safari */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }

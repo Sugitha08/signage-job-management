@@ -51,6 +51,13 @@ function UserMenu({ name, role, onLogout }) {
 
 export default function AppShell({ children }) {
     const pathname = usePathname();
+
+    const tabs = [
+        { href: "/masters", label: "Masters", active: pathname.startsWith("/masters") },
+        { href: "/jobs/neworder", label: "Create job", active: pathname === "/jobs/neworder" },
+        { href: "/", label: "Jobs", active: pathname === "/" || /^\/(jobs\/\d+|outlets\/)/.test(pathname) },
+        
+    ];
     const [user, setUser] = useState({ role: null, name: "" });
 
     // read the user again after login or logout
@@ -77,13 +84,16 @@ export default function AppShell({ children }) {
             <header>
                 <Link href="/" className="brand">Signage Jobs</Link>
                 <nav>
-                    {user.role === "admin" && (
-                        <>
-                            <Link href="/">Jobs</Link>
-                            <Link href="/jobs/neworder">New job</Link>
-                            <Link href="/masters">Masters</Link>
-                        </>
-                    )}
+                    {user.role === "admin" && tabs.map((tab) => (
+                        <Link
+                            key={tab.href}
+                            href={tab.href}
+                            className={tab.active ? "tab active" : "tab"}
+                            aria-current={tab.active ? "page" : undefined}
+                        >
+                            {tab.label}
+                        </Link>
+                    ))}
                 </nav>
 
                 <UserMenu name={user.name} role={user.role} onLogout={logout} />

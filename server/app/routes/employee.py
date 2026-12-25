@@ -11,6 +11,7 @@ from app.models import Employee, JobOrder
 
 employee_router = APIRouter(prefix="/employees", tags=["Employees"])
 
+
 class EmployeeSave(BaseModel):
     emp_name: str
     mobile: str
@@ -36,30 +37,41 @@ def find_employee(employee_id: int, db: Session):
     return emp
 
 
+def check_duplicates(emp_id, name: str, mobile: str, username: str, db: Session):
+    checks = [
+        (func.lower(func.trim(Employee.emp_name)) == name.lower(), "Employee name already exists"),
+        (Employee.mobile == mobile, "Mobile number already exists"),
+        (func.lower(Employee.username) == username.lower(), "Username already exists"),
+    ]
+    for condition, message in checks:
+        # emp_id is None on create, so no record is excluded
+        if db.query(Employee).filter(condition, Employee.id != emp_id).first():
+            raise HTTPException(400, message)
+
+
 def save_employee(emp: Employee, data: EmployeeSave, db: Session):
     name = data.emp_name.strip()
+    mobile = data.mobile.strip()
     username = data.username.strip()
 
     if not name or len(name) > 100:
         raise HTTPException(400, "Employee name must be 1 to 100 characters")
-    if not re.fullmatch(r"[0-9]{10}", data.mobile):
+    if not re.fullmatch(r"[0-9]{10}", mobile):
         raise HTTPException(400, "Enter a valid 10-digit mobile number")
     if data.employee_type not in ("Office", "Field"):
         raise HTTPException(400, "Employee type must be Office or Field")
     if not re.fullmatch(r"[A-Za-z0-9._-]{3,50}", username):
         raise HTTPException(400, "Username: 3 to 50 letters, numbers, dot, underscore or hyphen")
+    if emp.id is None and not data.password:
+        raise HTTPException(400, "Password is required")
 
-    duplicate = db.query(Employee).filter(
-        func.lower(Employee.username) == username.lower(), Employee.id != emp.id
-    ).first()
-    if duplicate:
-        raise HTTPException(400, "Username already exists")
+    check_duplicates(emp.id, name, mobile, username, db)
 
     if data.password:  # blank on edit keeps the current password
         emp.password_hash = hash_password(data.password)
 
     emp.emp_name = name
-    emp.mobile = data.mobile
+    emp.mobile = mobile
     emp.employee_type = data.employee_type
     emp.username = username
     db.add(emp)

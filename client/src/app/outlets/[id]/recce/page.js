@@ -92,8 +92,17 @@ function RecceForm({ outlet, back }) {
                 if (!submit && untouched) continue;
 
                 const label = `Item ${index + 1} (${item.product})`;
-                if (d.width === "" || d.height === "" || d.rate === "" || (!d.photo && !item.photo_url)) {
-                    throw new Error(`${label}: enter width, height, rate and choose a photo`);
+                const missingFields = [];
+
+                if (d.width === "") missingFields.push("Width");
+                if (d.height === "") missingFields.push("Height");
+                if (d.rate === "") missingFields.push("Rate");
+                if (!d.photo && !item.photo_url) missingFields.push("Photo");
+
+                if (missingFields.length > 0) {
+                    throw new Error(
+                        `${label}: Please enter ${missingFields.join(", ")}.`
+                    );
                 }
 
                 const form = new FormData();

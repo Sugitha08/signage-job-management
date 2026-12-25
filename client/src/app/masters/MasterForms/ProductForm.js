@@ -59,8 +59,15 @@ function ProductForm() {
             resetForm()
         } catch (error) {
             console.error("Error saving board:", error)
+            const message =
+                error.response?.data?.detail?.message ||
+                error.response?.data?.detail ||
+                "Something went wrong. Please try again.";
+            alert(message)
             setApiError("Could not save the board type.")
-        }
+        }finally {
+            formik.setSubmitting(false);
+        }   
     }
 
     const handleEdit = (board) => {
@@ -84,7 +91,11 @@ function ProductForm() {
             setBoardList((prev) => prev.filter((item) => item.id !== board.id))
             if (board.id === editingId) handleCancel()
         } catch (error) {
-            console.error("Error deleting board:", error)
+            const message =
+                error.response?.data?.detail?.message ||
+                error.response?.data?.detail ||
+                "Something went wrong. Please try again.";
+            alert(message)
             setApiError(error.response?.data?.detail || "Could not delete the board type.")
         } finally {
             setBusyId(null)
@@ -93,35 +104,36 @@ function ProductForm() {
 
     return (
         <>
-            <form className="card row" onSubmit={formik.handleSubmit}>
-                <InputField label="Board Type" error={
+            <form className="card row" style={{ alignItems: "flex-start" }} onSubmit={formik.handleSubmit} noValidate>
+                <InputField label="Board Type *" error={
                     formik.touched.board_type &&
                     formik.errors.board_type
-                }>
+                } >
                     <input
                         name="board_type"
                         maxLength={100}
                         value={formik.values.board_type}
                         onChange={formik.handleChange}
                         onBlur={formik.handleBlur}
+                        placeholder='e.g. "Flex Board"'
                         className={
                             formik.touched.board_type &&
                                 formik.errors.board_type
                                 ? "input-error"
                                 : ""
                         }
+                        
                     />
                 </InputField>
-                <button type="submit" disabled={formik.isSubmitting}>
+                <button type="submit" disabled={formik.isSubmitting} style={{ marginTop: 21 }}>
                     {editingId !== null ? "Update" : "Add"}
                 </button>
                 {editingId !== null && (
-                    <button type="button" className="secondary" onClick={handleCancel}>
+                    <button type="button" className="secondary" onClick={handleCancel} style={{ marginTop: 21 }}>
                         Cancel
                     </button>
                 )}
             </form>
-            {apiError && <p className="muted" role="alert">{apiError}</p>}
             <div className="card scroll">
                 <table>
                     <thead><tr><th>Board Type</th><th /></tr></thead>

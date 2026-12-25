@@ -41,7 +41,7 @@ function OutletCard({ outlet, busy, onApprove, isAdmin }) {
                     <h2>{outlet.shop_name} <span className="muted">· {outlet.city}</span></h2>
                     <div className="muted">{outlet.sub_no}</div>
                 </div>
-                <Badge status={stage} />
+                {/* <Badge status={stage} /> */}
             </div>
 
             <ol className="steps">
@@ -61,7 +61,7 @@ function OutletCard({ outlet, busy, onApprove, isAdmin }) {
                         <tr>
                             <th>Product</th>
                             <th className="num">Qty</th>
-                            <th className="num">Width × Height (ft)</th>
+                            <th className="num">Width × Height (inch)</th>
                             <th className="num">Sq.ft</th>
                             <th className="num">Rate</th>
                             <th className="num">Amount</th>
@@ -108,7 +108,7 @@ function OutletCard({ outlet, busy, onApprove, isAdmin }) {
                             Submit {stage} → {next === "Completed" ? "Complete outlet" : `Move to ${next}`}
                         </button>
                     ) : (
-                        <span className="muted">No recce action needed.</span>
+                        <span className="muted">Awaiting Admin Approval</span>
                     )}
                 </p>
             )}

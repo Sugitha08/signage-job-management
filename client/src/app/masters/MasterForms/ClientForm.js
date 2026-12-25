@@ -59,7 +59,13 @@ function ClientForm() {
             // Clear only on success, so a failed save keeps what was typed
             resetForm()
         } catch (error) {
-            console.error("Error saving client:", error);
+            const message =
+                error.response?.data?.detail?.message ||
+                error.response?.data?.detail ||
+                "Something went wrong. Please try again.";
+            alert(message)
+        } finally {
+            formik.setSubmitting(false);
         }
     }
 
@@ -79,27 +85,28 @@ function ClientForm() {
     }
 
     const handleRemoveClient = async (clientId) => {
-        const client = clientList.find((item) => item.id === clientId)
-        if (!window.confirm(`Delete "${client?.company_name}"?`)) return
-
         try {
             const response = await Main_Api.delete(`/clients/${clientId}`);
 
-            if (response.status === 200) {
-                setclientList((prev) =>
-                    prev.filter((item) => item.id !== clientId)
-                );
-                if (clientId === editingId) handleCancelEdit()
-            }
+            setclientList((prev) =>
+                prev.filter((client) => client.id !== clientId)
+            );
+
+            toast.success(response.data.message);
 
         } catch (error) {
-            console.error("Error deleting client:", error);
+            const message =
+                error.response?.data?.detail?.message ||
+                error.response?.data?.detail ||
+                "Something went wrong. Please try again.";
+            alert(message)
         }
     };
+
     return (
         <>
-            <form className="card row" onSubmit={formik.handleSubmit}>
-                <InputField label="Company Name" error={
+            <form className="card row" style={{ alignItems: "flex-start" }} onSubmit={formik.handleSubmit} noValidate>
+                <InputField label="Company Name *" error={
                     formik.touched.company_name &&
                     formik.errors.company_name
                 }>
@@ -117,7 +124,7 @@ function ClientForm() {
 
                     />
                 </InputField>
-                <InputField label="Contact Person" error={
+                <InputField label="Contact Person *" error={
                     formik.touched.contact_person &&
                     formik.errors.contact_person
                 }>
@@ -135,7 +142,7 @@ function ClientForm() {
 
                     />
                 </InputField>
-                <InputField label="Mobile Number" error={
+                <InputField label="Mobile Number *" error={
                     formik.touched.mobile_num &&
                     formik.errors.mobile_num
                 }>
@@ -153,11 +160,11 @@ function ClientForm() {
                         }
                     />
                 </InputField>
-                <button type="submit" disabled={formik.isSubmitting}>
+                <button type="submit" disabled={formik.isSubmitting} style={{ marginTop: 21 }}>
                     {editingId !== null ? "Update" : "Add"}
                 </button>
                 {editingId !== null && (
-                    <button type="button" className="secondary" onClick={handleCancelEdit}>
+                    <button type="button" className="secondary" onClick={handleCancelEdit} style={{ marginTop: 21 }}>
                         Cancel
                     </button>
                 )}
