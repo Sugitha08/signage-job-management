@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Main_Api from "./Auth_Interceptor/MainApi";
+import useRole from "./useRole";
 
-const STATUSES = ["Pending", "Recce", "Printing", "Installation", "Completed"];
+const STATUSES = ["Pending", "In Progress", "Completed"];
 
 const day = (value) =>
   new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -12,6 +13,7 @@ const rupees = (value) =>
   value.toLocaleString("en-IN", { style: "currency", currency: "INR" });
 
 export default function JobList() {
+  const role = useRole();
   const [query, setQuery] = useState({ search: "", status: "", page: 1 });
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -40,29 +42,41 @@ export default function JobList() {
 
   return (
     <>
-      <h1>Jobs</h1>
-      <div className="card">
-        <div className="row">
-          <input
-            aria-label="Search"
-            placeholder="Search job no. or client"
-            value={query.search}
-            onChange={(e) => setQuery({ ...query, search: e.target.value, page: 1 })}
-          />
+      <div className="card job-list" style={{ marginTop: 10 }}>
+        <div className="row between">
+          <h1 style={{ margin: 0 }}>
+            {role === "employee" ? "My Jobs" : "Jobs"}
+            <span style={{ fontSize: "16px", fontWeight: 500, marginLeft: "6px" }}>
+              ({data?.total ?? 0})
+            </span>
+          </h1>
+          <div className="row">
+            <input
+              aria-label="Search"
+              placeholder="Search job no. or client"
+              value={query.search}
+              onChange={(e) => setQuery({ ...query, search: e.target.value, page: 1 })}
+            />
 
-          <select aria-label="Status" value={query.status}
-            onChange={(e) => setQuery({ ...query, status: e.target.value, page: 1 })}>
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => <option key={s}>{s}</option>)}
-          </select>
+            <select aria-label="Status" value={query.status}
+              onChange={(e) => setQuery({ ...query, status: e.target.value, page: 1 })}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </div>
         </div>
 
-        <div className="card scroll" style={{ marginTop: 20 }}>
+        <div className="card table-area">
           <table>
             <thead>
               <tr>
-                <th>Job no.</th><th>Client</th><th>Date</th><th>Status</th><th>Outlets done</th>
-                <th className="num">Sq.ft</th><th className="num">Amount</th>
+                <th>Job no.</th>
+                <th>Client</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Outlets done</th>
+                <th className="num">Sq.ft</th>
+                <th className="num">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -85,17 +99,17 @@ export default function JobList() {
         </div>
 
         {data?.pages > 1 && (
-          <p>
-            <button type="button" className="secondary" disabled={query.page <= 1}
-              onClick={() => setQuery({ ...query, page: query.page - 1 })}>
+          <div className="pagination">
+            <button type="button" className="secondary" disabled={data.page <= 1}
+              onClick={() => setQuery({ ...query, page: data.page - 1 })}>
               Previous
-            </button>{" "}
-            Page {query.page} of {data.pages}{" "}
-            <button type="button" className="secondary" disabled={query.page >= data.pages}
-              onClick={() => setQuery({ ...query, page: query.page + 1 })}>
+            </button>
+            <span>Page {data.page} of {data.pages}</span>
+            <button type="button" className="secondary" disabled={data.page >= data.pages}
+              onClick={() => setQuery({ ...query, page: data.page + 1 })}>
               Next
             </button>
-          </p>
+          </div>
         )}
       </div>
     </>

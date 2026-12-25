@@ -10,9 +10,15 @@ from contextlib import asynccontextmanager
 #     Base.metadata.create_all(bind=engine)
 #     yield
 
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
 
 
 app = create_app()
+
+Path("uploads").mkdir(exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 @app.on_event("startup")
 def create_tables():

@@ -48,6 +48,8 @@ class Employee(Base):
     mobile = Column(String(15))
     employee_type = Column(String(50))
     role = Column(String(50))
+    username = Column(String(50), unique=True, index=True, nullable=True)
+    password_hash = Column(String(100), nullable=True)
 
 
 class JobOrder(Base):
@@ -64,9 +66,6 @@ class JobOrder(Base):
     year = Column(Integer)
     production_details = Column(Text)
 
-    recce = Column(Boolean, default=False, nullable=False)
-    printing = Column(Boolean, default=False, nullable=False)
-    installation = Column(Boolean, default=False, nullable=False)
     recce_employee_id = Column(
             Integer,
             ForeignKey("employees.id"),
@@ -101,6 +100,12 @@ class Outlet(Base):
         ForeignKey("job_orders.id"),
         nullable=False
     )
+
+    recce = Column(Boolean, default=False, nullable=False)
+    printing = Column(Boolean, default=False, nullable=False)
+    installation = Column(Boolean, default=False, nullable=False)
+    stage = Column(String(20), nullable=True) 
+    recce_submitted = Column(Boolean, default=False, nullable=False)
 
     job_order = relationship(
         "JobOrder",
@@ -137,7 +142,7 @@ class ProductItem(Base):
     height = Column(Float)
     rate = Column(Float)
 
-    photo = Column(String(255))
+    photo_url = Column(String(255), nullable=True)
 
     board = relationship(
         "Board",

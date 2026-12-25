@@ -1,3 +1,4 @@
+"use client"
 import useFormikHook from "@/app/core-components/CustomHook";
 import * as Yup from "yup";
 import { InputField } from "@/app/core-components/CoreElements";
@@ -6,69 +7,72 @@ import { useEffect, useState } from "react";
 
 const empType_Opt = ["Office", "Field"]
 
+const passwordsyntax = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{5,}$/;
+const PASSWORD_MESSAGE =
+    "*Password needs at least 5 characters, with one uppercase letter, one lowercase letter and one number"
+
+const initialValues = { emp_name: "", mobile: "", employee_type: "", username: "", password: "" }
+
+const errorText = (error, fallback) => {
+    const detail = error.response?.data?.detail
+    return typeof detail === "string" ? detail : fallback
+}
+
 function EmployeeForm() {
     const [employeeList, setEmployeeList] = useState([])
     const [editingId, setEditingId] = useState(null)
     const [busyId, setBusyId] = useState(null)
     const [apiError, setApiError] = useState("")
 
-    const getEmployees = async () => {
-        try {
-            const response = await Main_Api.get("employees/")
-            setEmployeeList(response.data)
-        } catch (error) {
-            console.error("Error loading employees:", error)
-            setApiError("Could not load employees.")
-        }
-    }
-
     useEffect(() => {
-        getEmployees()
+        Main_Api.get("employees/")
+            .then((res) => setEmployeeList(res.data))
+            .catch((error) => setApiError(errorText(error, "Could not load employees.")))
     }, [])
 
-    // Field names match the database columns
-    const initialValues = {
-        emp_name: "",
-        employee_type: "",
-        mobile: ""
-    }
     const validation = Yup.object().shape({
-        emp_name: Yup.string()
-            .trim()
+        emp_name: Yup.string().trim()
             .required("*This field is required")
             .max(100, "*Maximum 100 characters"),
-        employee_type: Yup.string().required("*This field is required"),
         mobile: Yup.string()
             .required("*Mobile number is required")
-            .matches(/^\d{10}$/, "*Enter a valid 10-digit mobile number")
-    });
+            .matches(/^\d{10}$/, "*Enter a valid 10-digit mobile number"),
+        employee_type: Yup.string().required("*This field is required"),
+        username: Yup.string().trim()
+            .required("*This field is required")
+            .matches(/^[A-Za-z0-9._-]{3,50}$/, "*3-50 letters, numbers, . _ or -"),
+        // required for a new employee, optional when editing
+        password: (editingId === null
+            ? Yup.string().required("*Password is required")
+            : Yup.string()
+        )
+            .matches(passwordsyntax, { message: PASSWORD_MESSAGE, excludeEmptyString: true })
+            .test("max-length", "*Password must be at most 72 characters",
+                (value) => new TextEncoder().encode(value || "").length <= 72),
+    })
 
     const formik = useFormikHook({
-        initialValues: initialValues,
+        initialValues,
         validationSchema: validation,
-        onSubmit: (values, { resetForm }) => {
-            return handleSubmit({ values, resetForm });
-        },
-    });
+        onSubmit: (values, { resetForm }) => handleSubmit({ values, resetForm }),
+    })
 
     const handleSubmit = async ({ values, resetForm }) => {
         setApiError("")
-        const payload = { ...values, emp_name: values.emp_name.trim() }
         try {
             if (editingId !== null) {
-                const response = await Main_Api.put(`employees/${editingId}`, payload)
+                const response = await Main_Api.put(`employees/${editingId}`, values)
                 setEmployeeList((prev) =>
                     prev.map((item) => (item.id === editingId ? response.data : item))
                 )
                 setEditingId(null)
             } else {
-                const response = await Main_Api.post("employees/", payload)
+                const response = await Main_Api.post("employees/", values)
                 setEmployeeList((prev) => [...prev, response.data])
             }
             resetForm()
         } catch (error) {
-            console.error("Error saving employee:", error)
-            setApiError("Could not save the employee.")
+            setApiError(errorText(error, "Could not save the employee."))
         }
     }
 
@@ -78,13 +82,16 @@ function EmployeeForm() {
         formik.setTouched({}, false)
         formik.setValues({
             emp_name: employee.emp_name ?? "",
+            mobile: employee.mobile ?? "",
             employee_type: employee.employee_type ?? "",
-            mobile: employee.mobile ?? ""
+            username: employee.username ?? "",
+            password: "",
         })
     }
 
     const handleCancel = () => {
         setEditingId(null)
+        setApiError("")
         formik.resetForm()
     }
 
@@ -97,95 +104,88 @@ function EmployeeForm() {
             setEmployeeList((prev) => prev.filter((item) => item.id !== employee.id))
             if (employee.id === editingId) handleCancel()
         } catch (error) {
-            console.error("Error deleting employee:", error)
-            setApiError("Could not delete the employee.")
+            setApiError(errorText(error, "Could not delete the employee."))
         } finally {
             setBusyId(null)
         }
     }
 
+    const errorFor = (name) => formik.touched[name] && formik.errors[name]
+
+    // show the password error while typing
+    const passwordMessage =
+        (formik.values.password || formik.touched.password) && formik.errors.password
+
+    const fieldProps = (name) => ({
+        name,
+        value: formik.values[name],
+        onChange: formik.handleChange,
+        onBlur: formik.handleBlur,
+        className: errorFor(name) ? "input-error" : "",
+    })
+
     return (
         <>
-            <form className="card row" onSubmit={formik.handleSubmit}>
-                <InputField label="Employee Name" error={
-                    formik.touched.emp_name &&
-                    formik.errors.emp_name
-                }>
-                    <input
-                        name="emp_name"
-                        maxLength={100}
-                        value={formik.values.emp_name}
-                        onChange={formik.handleChange}
-                        onBlur={formik.handleBlur}
-                        className={
-                            formik.touched.emp_name &&
-                                formik.errors.emp_name
-                                ? "input-error"
-                                : ""
-                        }
-                    />
+            <form className="card row" onSubmit={formik.handleSubmit} noValidate>
+                <InputField label="Employee Name" error={errorFor("emp_name")}>
+                    <input maxLength={100} {...fieldProps("emp_name")} />
                 </InputField>
-                <InputField label="Mobile Number" error={
-                    formik.touched.mobile &&
-                    formik.errors.mobile
-                }>
-                    <input
-                        name="mobile"
-                        maxLength={10}
-                        value={formik.values.mobile}
-                        onChange={formik.handleChange}
-                        onBlur={formik.handleBlur}
-                        className={
-                            formik.touched.mobile &&
-                                formik.errors.mobile
-                                ? "input-error"
-                                : ""
-                        }
-                    />
+                <InputField label="Mobile Number" error={errorFor("mobile")}>
+                    <input maxLength={10} {...fieldProps("mobile")} />
                 </InputField>
-                <InputField label="Employment Type" error={
-                    formik.touched.employee_type &&
-                    formik.errors.employee_type
-                }>
-                    <select
-                        name="employee_type"
-                        value={formik.values.employee_type}
-                        onChange={formik.handleChange}
-                        onBlur={formik.handleBlur}
-                        className={
-                            formik.touched.employee_type &&
-                                formik.errors.employee_type
-                                ? "input-error"
-                                : ""
-                        }
-                    >
+                <InputField label="Employment Type" error={errorFor("employee_type")}>
+                    <select {...fieldProps("employee_type")}>
                         <option value="">Select type</option>
                         {empType_Opt.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
+                </InputField>
+                <InputField label="Username" error={errorFor("username")}>
+                    <input autoComplete="off" maxLength={50} {...fieldProps("username")} />
+                </InputField>
+                <InputField
+                    label={editingId !== null ? "New Password (optional)" : "Password"}
+                    error={passwordMessage}
+                >
+                    <input
+                        type="password"
+                        autoComplete="new-password"
+                        {...fieldProps("password")}
+                        className={passwordMessage ? "input-error" : ""}
+                    />
                 </InputField>
 
                 <button type="submit" disabled={formik.isSubmitting}>
                     {editingId !== null ? "Update" : "Add"}
                 </button>
                 {editingId !== null && (
-                    <button type="button" className="secondary" onClick={handleCancel}>
-                        Cancel
-                    </button>
+                    <button type="button" className="secondary" onClick={handleCancel}>Cancel</button>
                 )}
             </form>
-            {apiError && <p className="muted" role="alert">{apiError}</p>}
+            {apiError && <p role="alert" style={{ color: "red" }}>{apiError}</p>}
+
             <div className="card scroll">
                 <table>
-                    <thead><tr><th>Employee Name</th><th>Mobile Number</th><th>Employee Type</th><th /></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Employee Name</th>
+                            <th>Mobile Number</th>
+                            <th>Employee Type</th>
+                            <th>Username</th>
+                            <th />
+                        </tr>
+                    </thead>
                     <tbody>
                         {employeeList.map((employee) => (
                             <tr key={employee.id}>
                                 <td>{employee.emp_name}</td>
                                 <td>{employee.mobile}</td>
                                 <td>{employee.employee_type}</td>
+                                <td>{employee.username || "—"}</td>
                                 <td className="num">
-                                    <button type="button" className="secondary" disabled={busyId === employee.id} onClick={() => handleEdit(employee)}>Edit</button>{" "}
-                                    <button type="button" className="secondary" disabled={busyId === employee.id} onClick={() => handleDelete(employee)}>Delete</button>
+                                    <button type="button" className="secondary" disabled={busyId === employee.id}
+                                        onClick={() => handleEdit(employee)}>Edit</button>{" "}
+                                    <button type="button" className="secondary" disabled={busyId === employee.id}
+                                        onClick={() => handleDelete(employee)}>Delete</button>
                                 </td>
                             </tr>
                         ))}
@@ -196,6 +196,5 @@ function EmployeeForm() {
         </>
     )
 }
-
 
 export default EmployeeForm

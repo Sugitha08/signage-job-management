@@ -28,13 +28,13 @@ const newOutlet = () => ({
     rowId: newId(),
     shop_name: "",
     city: "",
+    services: { recce: true, printing: true, installation: true },
     item: [newItem()],
 });
 
 const initialValues = {
     clientId: "",
     outlet_list: [],
-    services: { recce: true, printing: true, installation: true },
     recceEmployeeId: "",
 };
 
@@ -55,20 +55,36 @@ const validation = Yup.object().shape({
                             .required("*This field is required"),
                     })
                 ),
+                services: Yup.object().test(
+                    "at-least-one",
+                    "*Select at least one service",
+                    (services) => Object.values(services ?? {}).some(Boolean)
+                ),
             })
         )
         .min(1, "*Add at least one outlet"),
-    services: Yup.object().test(
-        "at-least-one",
-        "*Select at least one service",
-        (services) => Object.values(services ?? {}).some(Boolean)
-    ),
-    recceEmployeeId: Yup.string().required("*Select an employee"),
+
+    recceEmployeeId: Yup.string().when("outlet_list", {
+        is: (outlets) => outlets?.some((o) => o.services.recce),
+        then: (schema) => schema.required("*Select an employee"),
+    }),
 });
 
 export default function NewJob() {
-    const [jobSequence, setJobSequence] = useState(1);
-    const jobId = makeJobId(jobSequence);
+    const [jobId, setJobId] = useState("");
+
+    const loadJobNumber = async () => {
+        try {
+            const res = await Main_Api.get("job-orders/next-number");
+            setJobId(res.data.job_no);
+        } catch (error) {
+            console.error("Error loading job number:", error);
+        }
+    };
+
+    useEffect(() => {
+        loadJobNumber();
+    }, []);
 
     const [clients, setClients] = useState([]);
     const [boards, setBoards] = useState([]);
@@ -101,16 +117,19 @@ export default function NewJob() {
     });
 
     const { values, setFieldValue } = formik;
+    const anyRecce = values.outlet_list.some((o) => o.services.recce);
 
     async function handleSubmit({ values, resetForm }) {
         try {
+            const hasRecce = values.outlet_list.some((o) => o.services.recce);
+
             const payload = {
                 client_id: Number(values.clientId),
-                ...values.services,
-                recce_employee_id: Number(values.recceEmployeeId) || null,
+                recce_employee_id: hasRecce ? Number(values.recceEmployeeId) : null,
                 outlets: values.outlet_list.map((outlet) => ({
                     shop_name: outlet.shop_name,
                     city: outlet.city,
+                    ...outlet.services,
                     items: outlet.item.map((item) => ({
                         product_id: Number(item.product),
                         quantity: Number(item.quantity),
@@ -120,7 +139,7 @@ export default function NewJob() {
             const response = await Main_Api.post("job-orders/", payload);
             alert(`Job order ${response.data.job_no} created`);
             resetForm();
-            setJobSequence((n) => n + 1);
+            loadJobNumber();
         } catch (error) {
             console.error("Error creating job order:", error);
             alert("Could not create the job order.");
@@ -171,7 +190,7 @@ export default function NewJob() {
 
     return (
         <>
-            <h1>New job order: {jobId}</h1>
+            <h1>New job order: {jobId || "…"}</h1>
             <form className="card" onSubmit={formik.handleSubmit} noValidate>
                 <InputField label="Client" error={errorFor("clientId")}>
                     <select {...fieldProps("clientId")} onChange={handleClientChange}>
@@ -247,6 +266,25 @@ export default function NewJob() {
                                             + Add item
                                         </button>
                                     </p>
+                                    <div className="row" style={{ marginBottom: 10 }}>
+                                        {SERVICES.map(([key, label]) => (
+                                            <label className="check" key={key}>
+                                                <input
+                                                    type="checkbox"
+                                                    name={`${base}.services.${key}`}
+                                                    checked={outlet.services[key]}
+                                                    onChange={formik.handleChange}
+                                                />
+                                                {label}
+                                            </label>
+                                        ))}
+                                    </div>
+
+                                    {typeof getIn(formik.errors, `${base}.services`) === "string" && (
+                                        <p role="alert" style={{ color: "red" }}>
+                                            {getIn(formik.errors, `${base}.services`)}
+                                        </p>
+                                    )}
                                 </div>
                             );
                         })}
@@ -257,37 +295,22 @@ export default function NewJob() {
                             </button>
                         </p>
 
-                        <div className="card">
-                            <h2>Services</h2>
-                            <div className="row" style={{ marginBottom: 10 }}>
-                                {SERVICES.map(([key, label]) => (
-                                    <label className="check" key={key}>
-                                        <input
-                                            type="checkbox"
-                                            name={`services.${key}`}
-                                            checked={values.services[key]}
-                                            onChange={formik.handleChange}
-                                        />
-                                        {label}
-                                    </label>
-                                ))}
+
+
+                        {anyRecce && (
+                            <div className="card">
+                                <InputField label="Field employee for recce" error={errorFor("recceEmployeeId")}>
+                                    <select {...fieldProps("recceEmployeeId")}>
+                                        <option value="">Select an employee</option>
+                                        {employees.map((employee) => (
+                                            <option key={employee.id} value={employee.id}>
+                                                {employee.emp_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </InputField>
                             </div>
-
-                            {typeof formik.errors.services === "string" && (
-                                <p role="alert" style={{ color: "red" }}>{formik.errors.services}</p>
-                            )}
-
-                            <InputField label="Field employee for recce" error={errorFor("recceEmployeeId")}>
-                                <select {...fieldProps("recceEmployeeId")}>
-                                    <option value="">Select an employee</option>
-                                    {employees.map((employee) => (
-                                        <option key={employee.id} value={employee.id}>
-                                            {employee.emp_name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </InputField>
-                        </div>
+                        )}
 
                         <p>
                             <button type="submit">Create job order</button>
